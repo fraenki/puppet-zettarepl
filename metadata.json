@@ -1,6 +1,6 @@
 {
   "name": "fraenki-zettarepl",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Frank Wall",
   "summary": "Install and configure zettarepl, a ZFS snapshot and replication solution",
   "license": "BSD-2-Clause",
