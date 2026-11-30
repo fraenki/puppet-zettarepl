@@ -54,4 +54,24 @@ describe Puppet::Type.type(:zettarepl_transport).provider(:ruby) do
       resource.provider.config = ssh
     end
   end
+
+  describe 'with host_key_lookup' do
+    let(:ssh) { { 'type' => 'ssh', 'hostname' => 'backup.example.com' } }
+    let(:with_key) { ssh.merge('host-key' => 'ssh-ed25519 AAAA') }
+
+    it 'writes the looked up host key on create' do
+      resource = type_class.new(name: 'other', config: ssh, host_key_lookup: true)
+      expect(PuppetX::Zettarepl::HostKey).to receive(:merge).with(ssh, nil).and_return(with_key)
+      expect(config_file).to receive(:write).with({ 'transports' => { 'example' => entry, 'other' => with_key } })
+      resource.provider.create
+    end
+
+    it 'passes the current definition to the lookup on change' do
+      resource = type_class.new(name: 'example', config: ssh, host_key_lookup: true)
+      resource.provider.instance_variable_set(:@property_hash, { ensure: :present, config: entry })
+      expect(PuppetX::Zettarepl::HostKey).to receive(:merge).with(ssh, entry).and_return(with_key)
+      expect(config_file).to receive(:write).with({ 'transports' => { 'example' => with_key } })
+      resource.provider.config = ssh
+    end
+  end
 end

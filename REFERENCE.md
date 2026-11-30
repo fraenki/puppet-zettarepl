@@ -201,6 +201,8 @@ Hash of named transports to manage.
 Each key is the transport name. Each value is a hash with:
   - ensure [String] 'present' or 'absent' (default: 'present')
   - config [Hash] Transport definition passed to zettarepl_transport.
+  - host_key_lookup [Boolean] Look up the SSH host keys of the remote
+    host, passed to zettarepl_transport (optional).
   - private_key_file [String] Absolute path of a private key file on the
     node, passed to zettarepl_transport (optional).
 
@@ -392,7 +394,9 @@ The `config` property is always treated as sensitive, because SSH
 transports contain a private key.
 
 The private key is either passed in `config` as `private-key` or read
-from a file on the managed node (`private_key_file`).
+from a file on the managed node (`private_key_file`). The host key is
+either passed in `config` as `host-key` or looked up by Puppet
+(`host_key_lookup`).
 
 #### Examples
 
@@ -426,6 +430,21 @@ zettarepl_transport { 'backup_host':
 }
 ```
 
+##### Define an SSH transport with a looked up host key
+
+```puppet
+zettarepl_transport { 'backup_host':
+  ensure          => present,
+  host_key_lookup => true,
+  config          => {
+    'type'        => 'ssh',
+    'hostname'    => 'backup.example.com',
+    'username'    => 'root',
+    'private-key' => $private_key,
+  },
+}
+```
+
 #### Properties
 
 The following properties are available in the `zettarepl_transport` type.
@@ -448,9 +467,24 @@ Default value: `present`
 
 The following parameters are available in the `zettarepl_transport` type.
 
+* [`host_key_lookup`](#-zettarepl_transport--host_key_lookup)
 * [`name`](#-zettarepl_transport--name)
 * [`private_key_file`](#-zettarepl_transport--private_key_file)
 * [`provider`](#-zettarepl_transport--provider)
+
+##### <a name="-zettarepl_transport--host_key_lookup"></a>`host_key_lookup`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+Whether Puppet looks up the SSH host keys of `hostname` (and `port`) in
+`config` and writes them to the definition file as `host-key`. The keys
+are taken from /etc/ssh/ssh_known_hosts. Without an entry there, the
+host key of the current definition is kept, or, if there is none, the
+keys are fetched with ssh-keyscan, using `connect-timeout` from
+`config` (default 10 seconds) as timeout. Must not be combined with
+`host-key` in `config`.
+
+Default value: `false`
 
 ##### <a name="-zettarepl_transport--name"></a>`name`
 

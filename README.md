@@ -155,7 +155,7 @@ class { 'zettarepl':
 }
 ```
 
-Instead of `private-key` in `config`, the private key can be read from a file on the managed node with `private_key_file`. The file is read when the resource is applied and its content is written to the definition file as `private-key`. A changed key file updates the definition and restarts the service. `private_key_file` can't be combined with `private-key` in `config`.
+Instead of `private-key` in `config`, the private key can be read from a file on the managed node with `private_key_file`.
 
 ```yaml
 zettarepl::transports:
@@ -166,6 +166,19 @@ zettarepl::transports:
       hostname: 'backup.example.com'
       username: 'root'
       host-key: 'ssh-ed25519 AAAA...'
+```
+
+Instead of `host-key` in `config`, Puppet can look up the host key with `host_key_lookup`.
+
+```yaml
+zettarepl::transports:
+  backup_host:
+    host_key_lookup: true
+    private_key_file: '/root/.ssh/id_ed25519'
+    config:
+      type: 'ssh'
+      hostname: 'backup.example.com'
+      username: 'root'
 ```
 
 ### Replication tasks
@@ -261,7 +274,7 @@ Private keys should not be stored in plain text in Hiera. Read them from a file 
 zettarepl connects to the remote host with SSH and needs the following keys:
 
 - **Private key** on the replicating host: zettarepl reads the private key only from the `private-key` option of the transport (RSA, ECDSA or Ed25519), not from key files. The key is passed in the transport `config` or read from a file with `private_key_file` (see [Transports](#transports)).
-- **Host key** of the remote host: the `host-key` option of the transport contains the public host key of the remote host in the form `<type> <base64>`, e.g. the first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` on the remote host. The `known_hosts` file of the user is not used.
+- **Host key** of the remote host: the `host-key` option of the transport contains the public host key of the remote host in the form `<type> <base64>`, e.g. the first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` on the remote host. The `known_hosts` file of the user is not used. Puppet can look up the key with `host_key_lookup` (see [Transports](#transports)).
 - **Authorized key** on the remote host: the public key matching `private-key` must be added to the `authorized_keys` file of the remote user.
 
 The authorized key can be managed with the `ssh_authorized_key` type from [puppetlabs/sshkeys_core](https://github.com/puppetlabs/puppetlabs-sshkeys_core), which is shipped with the FreeBSD `openvox-agent8` package:

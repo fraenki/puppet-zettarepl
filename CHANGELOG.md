@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 * Add new parameter `$private_key_file`
+* Add new parameter `$host_key_lookup`
 
 ## [1.0.1] - 2026-11-17
 

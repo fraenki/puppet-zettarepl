@@ -86,4 +86,24 @@ describe Puppet::Type.type(:zettarepl_transport) do
       expect(resource.property(:config).insync?(config)).to be true
     end
   end
+
+  describe 'host_key_lookup' do
+    let(:config) { { 'type' => 'ssh', 'hostname' => 'backup.example.com' } }
+
+    it 'defaults to false' do
+      expect(resource[:host_key_lookup]).to be false
+    end
+
+    it 'rejects host_key_lookup combined with host-key in config' do
+      expect {
+        described_class.new(name: 'example', config: config.merge('host-key' => 'ssh-ed25519 AAAA'), host_key_lookup: true)
+      }.to raise_error(Puppet::ResourceError, %r{must not be combined})
+    end
+
+    it 'compares the config including the looked up host key' do
+      resource = described_class.new(name: 'example', config: config, host_key_lookup: true)
+      allow(PuppetX::Zettarepl::HostKey).to receive(:merge).and_return(config.merge('host-key' => 'ssh-ed25519 AAAA'))
+      expect(resource.property(:config).insync?(config.merge('host-key' => 'ssh-ed25519 AAAA'))).to be true
+    end
+  end
 end

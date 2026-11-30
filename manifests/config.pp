@@ -48,6 +48,7 @@ class zettarepl::config {
     zettarepl_transport { $transport_name:
       ensure           => pick($transport_options['ensure'], 'present'),
       config           => $transport_options['config'],
+      host_key_lookup  => $transport_options['host_key_lookup'],
       private_key_file => $transport_options['private_key_file'],
     }
   }
