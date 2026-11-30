@@ -52,9 +52,10 @@ module PuppetX::Zettarepl::ProviderBase
   def create
     raise Puppet::Error, "#{resource.ref}: config is required when ensure is present" if resource[:config].nil?
 
-    write_entry(resource[:config])
+    definition = entry_config(resource[:config])
+    write_entry(definition)
     @property_hash[:ensure] = :present
-    @property_hash[:config] = resource[:config]
+    @property_hash[:config] = definition
   end
 
   # Removes the entry from the definition file.
@@ -75,8 +76,18 @@ module PuppetX::Zettarepl::ProviderBase
   # @param value [Hash] the new definition of the entry
   # @return [void]
   def config=(value)
-    write_entry(value)
-    @property_hash[:config] = value
+    definition = entry_config(value)
+    write_entry(definition)
+    @property_hash[:config] = definition
+  end
+
+  # Returns the definition that is written to the file for the given config.
+  # Providers override this to add values that are not part of `config`.
+  #
+  # @param value [Hash] the config of the resource
+  # @return [Hash] the definition of the entry
+  def entry_config(value)
+    value
   end
 
   private

@@ -59,6 +59,8 @@
 #   Each key is the transport name. Each value is a hash with:
 #     - ensure [String] 'present' or 'absent' (default: 'present')
 #     - config [Hash] Transport definition passed to zettarepl_transport.
+#     - private_key_file [String] Absolute path of a private key file on the
+#       node, passed to zettarepl_transport (optional).
 #
 # @example Hourly snapshots of a dataset replicated to a remote host
 #   class { 'zettarepl':

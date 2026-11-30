@@ -201,6 +201,8 @@ Hash of named transports to manage.
 Each key is the transport name. Each value is a hash with:
   - ensure [String] 'present' or 'absent' (default: 'present')
   - config [Hash] Transport definition passed to zettarepl_transport.
+  - private_key_file [String] Absolute path of a private key file on the
+    node, passed to zettarepl_transport (optional).
 
 ## Resource types
 
@@ -389,6 +391,9 @@ zettarepl, not by Puppet.
 The `config` property is always treated as sensitive, because SSH
 transports contain a private key.
 
+The private key is either passed in `config` as `private-key` or read
+from a file on the managed node (`private_key_file`).
+
 #### Examples
 
 ##### Define an SSH transport
@@ -402,6 +407,21 @@ zettarepl_transport { 'backup_host':
     'username'    => 'root',
     'private-key' => $private_key,
     'host-key'    => 'ssh-ed25519 AAAA...',
+  },
+}
+```
+
+##### Define an SSH transport with a private key file
+
+```puppet
+zettarepl_transport { 'backup_host':
+  ensure           => present,
+  private_key_file => '/root/.ssh/id_ed25519',
+  config           => {
+    'type'     => 'ssh',
+    'hostname' => 'backup.example.com',
+    'username' => 'root',
+    'host-key' => 'ssh-ed25519 AAAA...',
   },
 }
 ```
@@ -429,6 +449,7 @@ Default value: `present`
 The following parameters are available in the `zettarepl_transport` type.
 
 * [`name`](#-zettarepl_transport--name)
+* [`private_key_file`](#-zettarepl_transport--private_key_file)
 * [`provider`](#-zettarepl_transport--provider)
 
 ##### <a name="-zettarepl_transport--name"></a>`name`
@@ -436,6 +457,13 @@ The following parameters are available in the `zettarepl_transport` type.
 namevar
 
 The name of the transport.
+
+##### <a name="-zettarepl_transport--private_key_file"></a>`private_key_file`
+
+The absolute path of a private key file on the managed node. The file is
+read when the resource is applied and its content is written to the
+definition file as `private-key`. Must not be combined with
+`private-key` in `config`.
 
 ##### <a name="-zettarepl_transport--provider"></a>`provider`
 

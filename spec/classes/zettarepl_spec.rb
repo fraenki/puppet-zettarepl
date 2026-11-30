@@ -35,6 +35,7 @@ describe 'zettarepl' do
             settings: { 'timezone' => 'UTC' },
             transports: {
               'backup' => { 'config' => { 'type' => 'local' } },
+              'remote' => { 'config' => { 'type' => 'ssh' }, 'private_key_file' => '/root/.ssh/id_ed25519' },
             },
           }
         end
@@ -44,6 +45,7 @@ describe 'zettarepl' do
         it { is_expected.to contain_zettarepl_replication_task('offsite').with_ensure('absent') }
         it { is_expected.to contain_zettarepl_settings('zettarepl').with_config('timezone' => 'UTC') }
         it { is_expected.to contain_zettarepl_transport('backup').with(ensure: 'present', config: { 'type' => 'local' }) }
+        it { is_expected.to contain_zettarepl_transport('remote').with(config: { 'type' => 'ssh' }, private_key_file: '/root/.ssh/id_ed25519') }
       end
 
       context 'with purge enabled' do

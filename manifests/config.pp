@@ -46,8 +46,9 @@ class zettarepl::config {
   # Manage transports
   $zettarepl::transports.each |String $transport_name, Hash $transport_options| {
     zettarepl_transport { $transport_name:
-      ensure => pick($transport_options['ensure'], 'present'),
-      config => $transport_options['config'],
+      ensure           => pick($transport_options['ensure'], 'present'),
+      config           => $transport_options['config'],
+      private_key_file => $transport_options['private_key_file'],
     }
   }
 

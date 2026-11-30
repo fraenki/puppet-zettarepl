@@ -155,6 +155,19 @@ class { 'zettarepl':
 }
 ```
 
+Instead of `private-key` in `config`, the private key can be read from a file on the managed node with `private_key_file`. The file is read when the resource is applied and its content is written to the definition file as `private-key`. A changed key file updates the definition and restarts the service. `private_key_file` can't be combined with `private-key` in `config`.
+
+```yaml
+zettarepl::transports:
+  backup_host:
+    private_key_file: '/root/.ssh/id_ed25519'
+    config:
+      type: 'ssh'
+      hostname: 'backup.example.com'
+      username: 'root'
+      host-key: 'ssh-ed25519 AAAA...'
+```
+
 ### Replication tasks
 
 Replication tasks are managed by the `replication_tasks` parameter (type `zettarepl_replication_task`).
@@ -241,13 +254,13 @@ zettarepl_replication_task { 'data_offsite':
 }
 ```
 
-Private keys should not be stored in plain text in Hiera. Encrypt them, e.g. with [hiera-eyaml](https://github.com/voxpupuli/hiera-eyaml).
+Private keys should not be stored in plain text in Hiera. Read them from a file on the managed node (`private_key_file`, see [Transports](#transports)) or encrypt them, e.g. with [hiera-eyaml](https://github.com/voxpupuli/hiera-eyaml).
 
 ### Managing SSH keys
 
 zettarepl connects to the remote host with SSH and needs the following keys:
 
-- **Private key** on the replicating host: zettarepl reads the private key only from the `private-key` option of the transport (RSA, ECDSA or Ed25519). Existing key files are not read, so the key must be passed to the transport `config`, e.g. from encrypted Hiera data.
+- **Private key** on the replicating host: zettarepl reads the private key only from the `private-key` option of the transport (RSA, ECDSA or Ed25519), not from key files. The key is passed in the transport `config` or read from a file with `private_key_file` (see [Transports](#transports)).
 - **Host key** of the remote host: the `host-key` option of the transport contains the public host key of the remote host in the form `<type> <base64>`, e.g. the first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` on the remote host. The `known_hosts` file of the user is not used.
 - **Authorized key** on the remote host: the public key matching `private-key` must be added to the `authorized_keys` file of the remote user.
 
@@ -274,7 +287,29 @@ class { 'ssh::server':
 
 Alternatively use a non-root user (`username` option of the transport) and set the transport option `sudo` to `true`. zettarepl then prefixes all commands on the remote host with `sudo`, so the remote user needs passwordless sudo permissions for them.
 
-The `ssh_keygen` type from [puppet/ssh_keygen](https://github.com/voxpupuli/puppet-ssh_keygen) generates key files on the managed node. Since zettarepl does not read key files, such a key cannot be used without passing its content to the transport `config`.
+The `ssh_keygen` type from [puppet/ssh_keygen](https://github.com/voxpupuli/puppet-ssh_keygen) generates a key pair on the managed node, which can be used with `private_key_file`. The public key is written to the same path with `.pub` appended and has to be added to the remote host as authorized key.
+
+```puppet
+ssh_keygen { 'root':
+  type => 'ed25519',
+}
+
+class { 'zettarepl':
+  transports => {
+    'backup_host' => {
+      'private_key_file' => '/root/.ssh/id_ed25519',
+      'config'           => {
+        'type'     => 'ssh',
+        'hostname' => 'backup.example.com',
+        'username' => 'root',
+        'host-key' => 'ssh-ed25519 AAAA...',
+      },
+    },
+  },
+}
+
+Ssh_keygen['root'] -> Class['zettarepl']
+```
 
 ## Reference
 

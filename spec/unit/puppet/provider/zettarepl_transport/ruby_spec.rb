@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'tmpdir'
 require 'puppet_x/zettarepl/config_file'
 
 describe Puppet::Type.type(:zettarepl_transport).provider(:ruby) do
@@ -26,5 +27,31 @@ describe Puppet::Type.type(:zettarepl_transport).provider(:ruby) do
     resource = type_class.new(name: 'other', config: entry)
     expect(config_file).to receive(:write).with({ 'transports' => { 'example' => entry, 'other' => entry } })
     resource.provider.create
+  end
+
+  describe 'with private_key_file' do
+    let(:tmpdir) { Dir.mktmpdir }
+    let(:path) { File.join(tmpdir, 'id_ed25519') }
+    let(:ssh) { { 'type' => 'ssh', 'hostname' => 'backup.example.com' } }
+
+    before(:each) do
+      File.write(path, "key\n")
+    end
+
+    after(:each) do
+      FileUtils.remove_entry(tmpdir)
+    end
+
+    it 'writes the content of the file as private-key on create' do
+      resource = type_class.new(name: 'other', config: ssh, private_key_file: path)
+      expect(config_file).to receive(:write).with({ 'transports' => { 'example' => entry, 'other' => ssh.merge('private-key' => "key\n") } })
+      resource.provider.create
+    end
+
+    it 'writes the content of the file as private-key on change' do
+      resource = type_class.new(name: 'example', config: ssh, private_key_file: path)
+      expect(config_file).to receive(:write).with({ 'transports' => { 'example' => ssh.merge('private-key' => "key\n") } })
+      resource.provider.config = ssh
+    end
   end
 end
