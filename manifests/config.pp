@@ -21,7 +21,6 @@ class zettarepl::config {
   File[$config_file] -> Zettarepl_periodic_snapshot_task <| |>
   File[$config_file] -> Zettarepl_replication_task <| |>
   File[$config_file] -> Zettarepl_settings <| |>
-  File[$config_file] -> Zettarepl_transport <| |>
 
   zettarepl_settings { 'zettarepl':
     config => $zettarepl::settings,
@@ -38,24 +37,16 @@ class zettarepl::config {
   # Manage replication tasks
   $zettarepl::replication_tasks.each |String $task_name, Hash $task_options| {
     zettarepl_replication_task { $task_name:
-      ensure => pick($task_options['ensure'], 'present'),
-      config => $task_options['config'],
-    }
-  }
-
-  # Manage transports
-  $zettarepl::transports.each |String $transport_name, Hash $transport_options| {
-    zettarepl_transport { $transport_name:
-      ensure           => pick($transport_options['ensure'], 'present'),
-      config           => $transport_options['config'],
-      host_key_lookup  => $transport_options['host_key_lookup'],
-      private_key_file => $transport_options['private_key_file'],
+      ensure           => pick($task_options['ensure'], 'present'),
+      config           => $task_options['config'],
+      host_key_lookup  => $task_options['host_key_lookup'],
+      private_key_file => $task_options['private_key_file'],
     }
   }
 
   # The purged resources inherit `notify` and restart the service on removal.
   if $zettarepl::purge {
-    resources { ['zettarepl_periodic_snapshot_task', 'zettarepl_replication_task', 'zettarepl_transport']:
+    resources { ['zettarepl_periodic_snapshot_task', 'zettarepl_replication_task']:
       purge  => true,
       notify => Class['zettarepl::service'],
     }

@@ -2,7 +2,7 @@
 #
 # This class installs the zettarepl package, manages the zettarepl service and
 # creates zettarepl_* resources for the global settings, periodic snapshot
-# tasks, replication tasks and transports in the zettarepl definition file.
+# tasks and replication tasks in the zettarepl definition file.
 #
 # @param config_group
 #   The group owning the zettarepl configuration file.
@@ -29,14 +29,18 @@
 #     - config [Hash] Task definition passed to zettarepl_periodic_snapshot_task.
 #
 # @param purge
-#   Set to `true` to remove all periodic snapshot tasks, replication tasks
-#   and transports that are not managed by Puppet.
+#   Set to `true` to remove all periodic snapshot tasks and replication
+#   tasks that are not managed by Puppet.
 #
 # @param replication_tasks
 #   Hash of replication tasks to manage.
 #   Each key is the task name. Each value is a hash with:
 #     - ensure [String] 'present' or 'absent' (default: 'present')
 #     - config [Hash] Task definition passed to zettarepl_replication_task.
+#     - host_key_lookup [Boolean] Look up the SSH host keys of the remote
+#       host, passed to zettarepl_replication_task (optional).
+#     - private_key_file [String] Absolute path of a private key file on the
+#       node, passed to zettarepl_replication_task (optional).
 #
 # @param service_enable
 #   Whether the zettarepl service should be enabled at boot.
@@ -51,18 +55,8 @@
 #   The name of the zettarepl service.
 #
 # @param settings
-#   Hash of global zettarepl settings (all top-level keys except the task and
-#   transport sections), e.g. `timezone`. Passed to zettarepl_settings.
-#
-# @param transports
-#   Hash of named transports to manage.
-#   Each key is the transport name. Each value is a hash with:
-#     - ensure [String] 'present' or 'absent' (default: 'present')
-#     - config [Hash] Transport definition passed to zettarepl_transport.
-#     - host_key_lookup [Boolean] Look up the SSH host keys of the remote
-#       host, passed to zettarepl_transport (optional).
-#     - private_key_file [String] Absolute path of a private key file on the
-#       node, passed to zettarepl_transport (optional).
+#   Hash of global zettarepl settings (all top-level keys except the task
+#   sections), e.g. `timezone`. Passed to zettarepl_settings.
 #
 # @example Hourly snapshots of a dataset replicated to a remote host
 #   class { 'zettarepl':
@@ -82,22 +76,17 @@
 #         },
 #       },
 #     },
-#     transports              => {
-#       'backup_host' => {
-#         'config' => {
-#           'type'        => 'ssh',
-#           'hostname'    => 'backup.example.com',
-#           'username'    => 'root',
-#           'private-key' => $private_key,
-#           'host-key'    => 'ssh-ed25519 AAAA...',
-#         },
-#       },
-#     },
 #     replication_tasks       => {
 #       'data_offsite' => {
-#         'config' => {
+#         'host_key_lookup'  => true,
+#         'private_key_file' => '/root/.ssh/id_ed25519',
+#         'config'           => {
 #           'direction'               => 'push',
-#           'transport'               => 'backup_host',
+#           'transport'               => {
+#             'type'     => 'ssh',
+#             'hostname' => 'backup.example.com',
+#             'username' => 'root',
+#           },
 #           'source-dataset'          => ['tank/data'],
 #           'target-dataset'          => 'backup/data',
 #           'recursive'               => true,
@@ -124,7 +113,6 @@ class zettarepl (
   Boolean $service_manage,
   String[1] $service_name,
   Hash $settings,
-  Hash $transports,
 ) {
   contain zettarepl::install
   contain zettarepl::config
@@ -144,9 +132,5 @@ class zettarepl (
 
   Class['zettarepl::install']
   -> Zettarepl_settings <| |>
-  ~> Class['zettarepl::service']
-
-  Class['zettarepl::install']
-  -> Zettarepl_transport <| |>
   ~> Class['zettarepl::service']
 }

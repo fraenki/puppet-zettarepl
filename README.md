@@ -9,7 +9,6 @@
     - [Basic usage](#basic-usage)
     - [Global settings](#global-settings)
     - [Periodic snapshot tasks](#periodic-snapshot-tasks)
-    - [Transports](#transports)
     - [Replication tasks](#replication-tasks)
     - [Using types directly](#using-types-directly)
     - [Purging unmanaged entries](#purging-unmanaged-entries)
@@ -27,7 +26,7 @@ A Puppet module to install and configure [zettarepl](https://github.com/truenas/
 
 ## Design
 
-- The definition file is not rendered from a template. Each periodic snapshot task, replication task and transport is a separate Puppet resource, global settings are managed by a single resource
+- The definition file is not rendered from a template. Each periodic snapshot task and replication task is a separate Puppet resource, global settings are managed by a single resource
 - Config passthrough — the `config` hash of a resource is written to the definition file as-is, new zettarepl options work without code changes
 - Puppet owns every managed entry completely: the `config` hash replaces the whole entry, keys missing from `config` are removed
 - Validation delegated to zettarepl — no duplication of the zettarepl schema in Puppet
@@ -64,22 +63,19 @@ zettarepl::periodic_snapshot_tasks:
       naming-schema: 'auto-%Y-%m-%d_%H-%M'
       schedule:
         minute: '0'
-zettarepl::transports:
-  backup_host:
-    config:
-      type: 'ssh'
-      hostname: 'backup.example.com'
-      username: 'root'
-      private-key: |
-        -----BEGIN OPENSSH PRIVATE KEY-----
-        ...
-        -----END OPENSSH PRIVATE KEY-----
-      host-key: 'ssh-ed25519 AAAA...'
 zettarepl::replication_tasks:
   data_offsite:
     config:
       direction: 'push'
-      transport: 'backup_host'
+      transport:
+        type: 'ssh'
+        hostname: 'backup.example.com'
+        username: 'root'
+        private-key: |
+          -----BEGIN OPENSSH PRIVATE KEY-----
+          ...
+          -----END OPENSSH PRIVATE KEY-----
+        host-key: 'ssh-ed25519 AAAA...'
       source-dataset:
         - 'tank/data'
       target-dataset: 'backup/data'
@@ -102,7 +98,7 @@ zettarepl::replication_tasks:
 
 ### Global settings
 
-Global settings are all top-level keys of the definition file except the task and transport sections, e.g. `timezone`, `max-parallel-replication-tasks` and `use-removal-dates`. They are managed by the `settings` parameter (type `zettarepl_settings`). The hash replaces all global settings, so settings missing from the hash are removed from the definition file.
+Global settings are all top-level keys of the definition file except the task sections, e.g. `timezone`, `max-parallel-replication-tasks` and `use-removal-dates`. They are managed by the `settings` parameter (type `zettarepl_settings`). The hash replaces all global settings, so settings missing from the hash are removed from the definition file.
 
 ```puppet
 class { 'zettarepl':
@@ -135,52 +131,6 @@ class { 'zettarepl':
 }
 ```
 
-### Transports
-
-Named transports are managed by the `transports` parameter (type `zettarepl_transport`). A replication task references a named transport by setting its `transport` option to the transport name. Using named transports keeps private keys out of replication tasks, see [Sensitive data](#sensitive-data).
-
-```puppet
-class { 'zettarepl':
-  transports => {
-    'backup_host' => {
-      'config' => {
-        'type'        => 'ssh',
-        'hostname'    => 'backup.example.com',
-        'username'    => 'root',
-        'private-key' => $private_key,
-        'host-key'    => 'ssh-ed25519 AAAA...',
-      },
-    },
-  },
-}
-```
-
-Instead of `private-key` in `config`, the private key can be read from a file on the managed node with `private_key_file`.
-
-```yaml
-zettarepl::transports:
-  backup_host:
-    private_key_file: '/root/.ssh/id_ed25519'
-    config:
-      type: 'ssh'
-      hostname: 'backup.example.com'
-      username: 'root'
-      host-key: 'ssh-ed25519 AAAA...'
-```
-
-Instead of `host-key` in `config`, Puppet can look up the host key with `host_key_lookup`.
-
-```yaml
-zettarepl::transports:
-  backup_host:
-    host_key_lookup: true
-    private_key_file: '/root/.ssh/id_ed25519'
-    config:
-      type: 'ssh'
-      hostname: 'backup.example.com'
-      username: 'root'
-```
-
 ### Replication tasks
 
 Replication tasks are managed by the `replication_tasks` parameter (type `zettarepl_replication_task`).
@@ -191,7 +141,13 @@ class { 'zettarepl':
     'data_offsite' => {
       'config' => {
         'direction'               => 'push',
-        'transport'               => 'backup_host',
+        'transport'               => {
+          'type'        => 'ssh',
+          'hostname'    => 'backup.example.com',
+          'username'    => 'root',
+          'private-key' => $private_key,
+          'host-key'    => 'ssh-ed25519 AAAA...',
+        },
         'source-dataset'          => ['tank/data'],
         'target-dataset'          => 'backup/data',
         'recursive'               => true,
@@ -202,6 +158,29 @@ class { 'zettarepl':
     },
   },
 }
+```
+
+Instead of `private-key` in the transport, the private key can be read from a file on the managed node with `private_key_file`. Instead of `host-key`, Puppet can look up the host key with `host_key_lookup`.
+
+```yaml
+zettarepl::replication_tasks:
+  data_offsite:
+    host_key_lookup: true
+    private_key_file: '/root/.ssh/id_ed25519'
+    config:
+      direction: 'push'
+      transport:
+        type: 'ssh'
+        hostname: 'backup.example.com'
+        username: 'root'
+      source-dataset:
+        - 'tank/data'
+      target-dataset: 'backup/data'
+      recursive: true
+      periodic-snapshot-tasks:
+        - 'data_hourly'
+      auto: true
+      retention-policy: 'source'
 ```
 
 ### Using types directly
@@ -226,7 +205,7 @@ The `zettarepl` class always declares `zettarepl_settings { 'zettarepl': }`, use
 
 ### Purging unmanaged entries
 
-By default, entries in the definition file that are not managed by Puppet are left untouched. Set `purge` to `true` to remove all periodic snapshot tasks, replication tasks and transports that are not managed by Puppet:
+By default, entries in the definition file that are not managed by Puppet are left untouched. Set `purge` to `true` to remove all periodic snapshot tasks and replication tasks that are not managed by Puppet:
 
 ```puppet
 class { 'zettarepl':
@@ -242,14 +221,13 @@ All types list the entries of an existing definition file (e.g. one created by a
 puppet resource zettarepl_settings
 puppet resource zettarepl_periodic_snapshot_task
 puppet resource zettarepl_replication_task
-puppet resource zettarepl_transport
 ```
 
 ### Sensitive data
 
 The definition file is created with mode `0600` (parameters `config_owner`, `config_group` and `config_mode`), because SSH transports contain private keys.
 
-The `config` property of `zettarepl_transport` is always treated as sensitive, so its values are redacted from logs and reports. A transport can also be defined inline in the `transport` option of a replication task, but then the private key is not redacted. Use named transports instead.
+The `config` property of `zettarepl_replication_task` is treated as sensitive if its transport contains a private key (`private-key` or `private_key_file`), so its values are redacted from logs and reports.
 
 When using the types directly, any `config` can be marked as sensitive by wrapping it in `Sensitive()`:
 
@@ -267,14 +245,14 @@ zettarepl_replication_task { 'data_offsite':
 }
 ```
 
-Private keys should not be stored in plain text in Hiera. Read them from a file on the managed node (`private_key_file`, see [Transports](#transports)) or encrypt them, e.g. with [hiera-eyaml](https://github.com/voxpupuli/hiera-eyaml).
+Private keys should not be stored in plain text in Hiera. Read them from a file on the managed node (`private_key_file`, see [Replication tasks](#replication-tasks)) or encrypt them, e.g. with [hiera-eyaml](https://github.com/voxpupuli/hiera-eyaml).
 
 ### Managing SSH keys
 
 zettarepl connects to the remote host with SSH and needs the following keys:
 
-- **Private key** on the replicating host: zettarepl reads the private key only from the `private-key` option of the transport (RSA, ECDSA or Ed25519), not from key files. The key is passed in the transport `config` or read from a file with `private_key_file` (see [Transports](#transports)).
-- **Host key** of the remote host: the `host-key` option of the transport contains the public host key of the remote host in the form `<type> <base64>`, e.g. the first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` on the remote host. The `known_hosts` file of the user is not used. Puppet can look up the key with `host_key_lookup` (see [Transports](#transports)).
+- **Private key** on the replicating host: zettarepl reads the private key only from the `private-key` option of the transport (RSA, ECDSA or Ed25519), not from key files. The key is passed in the transport or read from a file with `private_key_file` (see [Replication tasks](#replication-tasks)).
+- **Host key** of the remote host: the `host-key` option of the transport contains the public host key of the remote host in the form `<type> <base64>`, e.g. the first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` on the remote host. The `known_hosts` file of the user is not used. Puppet can look up the key with `host_key_lookup` (see [Replication tasks](#replication-tasks)).
 - **Authorized key** on the remote host: the public key matching `private-key` must be added to the `authorized_keys` file of the remote user.
 
 The authorized key can be managed with the `ssh_authorized_key` type from [puppetlabs/sshkeys_core](https://github.com/puppetlabs/puppetlabs-sshkeys_core), which is shipped with the FreeBSD `openvox-agent8` package:
@@ -308,14 +286,18 @@ ssh_keygen { 'root':
 }
 
 class { 'zettarepl':
-  transports => {
-    'backup_host' => {
+  replication_tasks => {
+    'data_offsite' => {
       'private_key_file' => '/root/.ssh/id_ed25519',
       'config'           => {
-        'type'     => 'ssh',
-        'hostname' => 'backup.example.com',
-        'username' => 'root',
-        'host-key' => 'ssh-ed25519 AAAA...',
+        'direction' => 'push',
+        'transport' => {
+          'type'     => 'ssh',
+          'hostname' => 'backup.example.com',
+          'username' => 'root',
+          'host-key' => 'ssh-ed25519 AAAA...',
+        },
+        # ...
       },
     },
   },

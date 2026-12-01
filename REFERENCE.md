@@ -21,7 +21,6 @@
 * [`zettarepl_periodic_snapshot_task`](#zettarepl_periodic_snapshot_task): Manages a periodic snapshot task in the zettarepl definition file.
 * [`zettarepl_replication_task`](#zettarepl_replication_task): Manages a replication task in the zettarepl definition file.
 * [`zettarepl_settings`](#zettarepl_settings): Manages the global settings in the zettarepl definition file.
-* [`zettarepl_transport`](#zettarepl_transport): Manages a named transport in the zettarepl definition file.
 
 ## Classes
 
@@ -29,7 +28,7 @@
 
 This class installs the zettarepl package, manages the zettarepl service and
 creates zettarepl_* resources for the global settings, periodic snapshot
-tasks, replication tasks and transports in the zettarepl definition file.
+tasks and replication tasks in the zettarepl definition file.
 
 #### Examples
 
@@ -53,22 +52,17 @@ class { 'zettarepl':
       },
     },
   },
-  transports              => {
-    'backup_host' => {
-      'config' => {
-        'type'        => 'ssh',
-        'hostname'    => 'backup.example.com',
-        'username'    => 'root',
-        'private-key' => $private_key,
-        'host-key'    => 'ssh-ed25519 AAAA...',
-      },
-    },
-  },
   replication_tasks       => {
     'data_offsite' => {
-      'config' => {
+      'host_key_lookup'  => true,
+      'private_key_file' => '/root/.ssh/id_ed25519',
+      'config'           => {
         'direction'               => 'push',
-        'transport'               => 'backup_host',
+        'transport'               => {
+          'type'     => 'ssh',
+          'hostname' => 'backup.example.com',
+          'username' => 'root',
+        },
         'source-dataset'          => ['tank/data'],
         'target-dataset'          => 'backup/data',
         'recursive'               => true,
@@ -99,7 +93,6 @@ The following parameters are available in the `zettarepl` class:
 * [`service_manage`](#-zettarepl--service_manage)
 * [`service_name`](#-zettarepl--service_name)
 * [`settings`](#-zettarepl--settings)
-* [`transports`](#-zettarepl--transports)
 
 ##### <a name="-zettarepl--config_group"></a>`config_group`
 
@@ -150,8 +143,8 @@ Each key is the task name. Each value is a hash with:
 
 Data type: `Boolean`
 
-Set to `true` to remove all periodic snapshot tasks, replication tasks
-and transports that are not managed by Puppet.
+Set to `true` to remove all periodic snapshot tasks and replication
+tasks that are not managed by Puppet.
 
 ##### <a name="-zettarepl--replication_tasks"></a>`replication_tasks`
 
@@ -161,6 +154,10 @@ Hash of replication tasks to manage.
 Each key is the task name. Each value is a hash with:
   - ensure [String] 'present' or 'absent' (default: 'present')
   - config [Hash] Task definition passed to zettarepl_replication_task.
+  - host_key_lookup [Boolean] Look up the SSH host keys of the remote
+    host, passed to zettarepl_replication_task (optional).
+  - private_key_file [String] Absolute path of a private key file on the
+    node, passed to zettarepl_replication_task (optional).
 
 ##### <a name="-zettarepl--service_enable"></a>`service_enable`
 
@@ -190,21 +187,8 @@ The name of the zettarepl service.
 
 Data type: `Hash`
 
-Hash of global zettarepl settings (all top-level keys except the task and
-transport sections), e.g. `timezone`. Passed to zettarepl_settings.
-
-##### <a name="-zettarepl--transports"></a>`transports`
-
-Data type: `Hash`
-
-Hash of named transports to manage.
-Each key is the transport name. Each value is a hash with:
-  - ensure [String] 'present' or 'absent' (default: 'present')
-  - config [Hash] Transport definition passed to zettarepl_transport.
-  - host_key_lookup [Boolean] Look up the SSH host keys of the remote
-    host, passed to zettarepl_transport (optional).
-  - private_key_file [String] Absolute path of a private key file on the
-    node, passed to zettarepl_transport (optional).
+Hash of global zettarepl settings (all top-level keys except the task
+sections), e.g. `timezone`. Passed to zettarepl_settings.
 
 ## Resource types
 
@@ -279,14 +263,20 @@ not by Puppet.
 
 #### Examples
 
-##### Push snapshots to a remote host using a named transport
+##### Push snapshots to a remote host
 
 ```puppet
 zettarepl_replication_task { 'data_offsite':
-  ensure => present,
-  config => {
+  ensure           => present,
+  host_key_lookup  => true,
+  private_key_file => '/root/.ssh/id_ed25519',
+  config           => {
     'direction'               => 'push',
-    'transport'               => 'backup_host',
+    'transport'               => {
+      'type'     => 'ssh',
+      'hostname' => 'backup.example.com',
+      'username' => 'root',
+    },
     'source-dataset'          => ['tank/data'],
     'target-dataset'          => 'backup/data',
     'recursive'               => true,
@@ -305,7 +295,8 @@ The following properties are available in the `zettarepl_replication_task` type.
 
 A hash with the complete task definition, using the keys of the
 zettarepl `replication-tasks` section (e.g. `direction`, `transport`,
-`source-dataset`, `target-dataset`, `retention-policy`).
+`source-dataset`, `target-dataset`, `retention-policy`). Treated as
+sensitive if the transport contains a private key.
 
 ##### `ensure`
 
@@ -319,14 +310,37 @@ Default value: `present`
 
 The following parameters are available in the `zettarepl_replication_task` type.
 
+* [`host_key_lookup`](#-zettarepl_replication_task--host_key_lookup)
 * [`name`](#-zettarepl_replication_task--name)
+* [`private_key_file`](#-zettarepl_replication_task--private_key_file)
 * [`provider`](#-zettarepl_replication_task--provider)
+
+##### <a name="-zettarepl_replication_task--host_key_lookup"></a>`host_key_lookup`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+Whether Puppet looks up the SSH host keys of the remote host and writes
+them as `host-key` to the transport in `config`. The keys are taken from
+/etc/ssh/ssh_known_hosts. Without an entry there, the host key of the
+current definition is kept, or, if there is none, the keys are fetched
+with ssh-keyscan, using `connect-timeout` of the transport (default 10
+seconds) as timeout. Requires a transport hash with `hostname` and must
+not be combined with `host-key` in the transport.
+
+Default value: `false`
 
 ##### <a name="-zettarepl_replication_task--name"></a>`name`
 
 namevar
 
 The name of the replication task.
+
+##### <a name="-zettarepl_replication_task--private_key_file"></a>`private_key_file`
+
+The absolute path of a private key file on the managed node. The file is
+read when the resource is applied and its content is written as
+`private-key` to the transport in `config`. Requires a transport hash
+and must not be combined with `private-key` in the transport.
 
 ##### <a name="-zettarepl_replication_task--provider"></a>`provider`
 
@@ -336,10 +350,10 @@ Puppet will usually discover the appropriate provider for your platform.
 ### <a name="zettarepl_settings"></a>`zettarepl_settings`
 
 Global settings are all top-level keys of /usr/local/etc/zettarepl.yaml
-except the `periodic-snapshot-tasks`, `replication-tasks` and `transports`
-sections. The `config` hash replaces all global settings, so keys missing
-from `config` are removed. Only one instance of this type should be
-declared. Validation is performed by zettarepl, not by Puppet.
+except the `periodic-snapshot-tasks` and `replication-tasks` sections.
+The `config` hash replaces all global settings, so keys missing from
+`config` are removed. Only one instance of this type should be declared.
+Validation is performed by zettarepl, not by Puppet.
 
 #### Examples
 
@@ -381,126 +395,4 @@ An arbitrary name for this resource, usually `zettarepl`.
 
 The specific backend to use for this `zettarepl_settings` resource. You will seldom need to specify this --- Puppet will
 usually discover the appropriate provider for your platform.
-
-### <a name="zettarepl_transport"></a>`zettarepl_transport`
-
-The transport is stored in the `transports` section of
-/usr/local/etc/zettarepl.yaml and can be referenced by name in the
-`transport` key of replication tasks. The `config` hash is written as-is
-and replaces the whole transport definition. Validation is performed by
-zettarepl, not by Puppet.
-
-The `config` property is always treated as sensitive, because SSH
-transports contain a private key.
-
-The private key is either passed in `config` as `private-key` or read
-from a file on the managed node (`private_key_file`). The host key is
-either passed in `config` as `host-key` or looked up by Puppet
-(`host_key_lookup`).
-
-#### Examples
-
-##### Define an SSH transport
-
-```puppet
-zettarepl_transport { 'backup_host':
-  ensure => present,
-  config => {
-    'type'        => 'ssh',
-    'hostname'    => 'backup.example.com',
-    'username'    => 'root',
-    'private-key' => $private_key,
-    'host-key'    => 'ssh-ed25519 AAAA...',
-  },
-}
-```
-
-##### Define an SSH transport with a private key file
-
-```puppet
-zettarepl_transport { 'backup_host':
-  ensure           => present,
-  private_key_file => '/root/.ssh/id_ed25519',
-  config           => {
-    'type'     => 'ssh',
-    'hostname' => 'backup.example.com',
-    'username' => 'root',
-    'host-key' => 'ssh-ed25519 AAAA...',
-  },
-}
-```
-
-##### Define an SSH transport with a looked up host key
-
-```puppet
-zettarepl_transport { 'backup_host':
-  ensure          => present,
-  host_key_lookup => true,
-  config          => {
-    'type'        => 'ssh',
-    'hostname'    => 'backup.example.com',
-    'username'    => 'root',
-    'private-key' => $private_key,
-  },
-}
-```
-
-#### Properties
-
-The following properties are available in the `zettarepl_transport` type.
-
-##### `config`
-
-A hash with the complete transport definition, using the keys of the
-zettarepl `transports` section (e.g. `type`, `hostname`, `username`,
-`private-key`, `host-key`).
-
-##### `ensure`
-
-Valid values: `present`, `absent`
-
-Whether the transport should be present or absent.
-
-Default value: `present`
-
-#### Parameters
-
-The following parameters are available in the `zettarepl_transport` type.
-
-* [`host_key_lookup`](#-zettarepl_transport--host_key_lookup)
-* [`name`](#-zettarepl_transport--name)
-* [`private_key_file`](#-zettarepl_transport--private_key_file)
-* [`provider`](#-zettarepl_transport--provider)
-
-##### <a name="-zettarepl_transport--host_key_lookup"></a>`host_key_lookup`
-
-Valid values: `true`, `false`, `yes`, `no`
-
-Whether Puppet looks up the SSH host keys of `hostname` (and `port`) in
-`config` and writes them to the definition file as `host-key`. The keys
-are taken from /etc/ssh/ssh_known_hosts. Without an entry there, the
-host key of the current definition is kept, or, if there is none, the
-keys are fetched with ssh-keyscan, using `connect-timeout` from
-`config` (default 10 seconds) as timeout. Must not be combined with
-`host-key` in `config`.
-
-Default value: `false`
-
-##### <a name="-zettarepl_transport--name"></a>`name`
-
-namevar
-
-The name of the transport.
-
-##### <a name="-zettarepl_transport--private_key_file"></a>`private_key_file`
-
-The absolute path of a private key file on the managed node. The file is
-read when the resource is applied and its content is written to the
-definition file as `private-key`. Must not be combined with
-`private-key` in `config`.
-
-##### <a name="-zettarepl_transport--provider"></a>`provider`
-
-The specific backend to use for this `zettarepl_transport` resource. You will seldom need to specify this --- Puppet
-will usually discover the appropriate provider for your platform.
 

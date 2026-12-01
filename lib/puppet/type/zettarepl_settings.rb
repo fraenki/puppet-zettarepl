@@ -7,10 +7,10 @@ Puppet::Type.newtype(:zettarepl_settings) do
     @summary Manages the global settings in the zettarepl definition file.
 
     Global settings are all top-level keys of /usr/local/etc/zettarepl.yaml
-    except the `periodic-snapshot-tasks`, `replication-tasks` and `transports`
-    sections. The `config` hash replaces all global settings, so keys missing
-    from `config` are removed. Only one instance of this type should be
-    declared. Validation is performed by zettarepl, not by Puppet.
+    except the `periodic-snapshot-tasks` and `replication-tasks` sections.
+    The `config` hash replaces all global settings, so keys missing from
+    `config` are removed. Only one instance of this type should be declared.
+    Validation is performed by zettarepl, not by Puppet.
 
     @example Set the timezone and limit parallel replication tasks
       zettarepl_settings { 'zettarepl':

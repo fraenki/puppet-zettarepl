@@ -10,7 +10,6 @@ describe Puppet::Type.type(:zettarepl_settings).provider(:ruby) do
     {
       'periodic-snapshot-tasks' => { 'hourly' => { 'dataset' => 'tank/data' } },
       'replication-tasks' => { 'offsite' => { 'direction' => 'push' } },
-      'transports' => { 'backup' => { 'type' => 'local' } },
     }
   end
 
@@ -37,5 +36,12 @@ describe Puppet::Type.type(:zettarepl_settings).provider(:ruby) do
     resource = type_class.new(name: 'zettarepl')
     expect(config_file).to receive(:write).with(sections.merge('max-parallel-replication-tasks' => 2))
     resource.provider.config = { 'max-parallel-replication-tasks' => 2 }
+  end
+
+  it 'removes top-level keys that are not part of the settings' do
+    allow(config_file).to receive(:read).and_return(sections.merge('use-removal-dates' => true))
+    resource = type_class.new(name: 'zettarepl')
+    expect(config_file).to receive(:write).with(sections.merge('timezone' => 'UTC'))
+    resource.provider.config = { 'timezone' => 'UTC' }
   end
 end

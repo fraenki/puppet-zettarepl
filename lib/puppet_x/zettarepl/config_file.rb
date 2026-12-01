@@ -14,7 +14,7 @@ module PuppetX::Zettarepl::ConfigFile
   # @return [Array<String>] the top-level keys holding named entries; all
   #   other top-level keys are global settings
   def self.sections
-    ['periodic-snapshot-tasks', 'replication-tasks', 'transports']
+    ['periodic-snapshot-tasks', 'replication-tasks']
   end
 
   # Reads and parses the definition file.

@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-purged_types = ['zettarepl_periodic_snapshot_task', 'zettarepl_replication_task', 'zettarepl_transport']
+purged_types = ['zettarepl_periodic_snapshot_task', 'zettarepl_replication_task']
 
 describe 'zettarepl' do
   on_supported_os.each do |os, os_facts|
@@ -20,10 +20,10 @@ describe 'zettarepl' do
         it { is_expected.to contain_file('/usr/local/etc/zettarepl.yaml').with(ensure: 'file', owner: 'root', group: 'wheel', mode: '0600') }
         it { is_expected.to contain_file('/usr/local/etc/zettarepl.yaml').with(content: "--- {}\n", replace: false) }
         it { is_expected.to contain_zettarepl_settings('zettarepl').with_config({}) }
-        it { is_expected.not_to contain_resources('zettarepl_transport') }
+        it { is_expected.not_to contain_resources('zettarepl_replication_task') }
       end
 
-      context 'with tasks, transports and settings' do
+      context 'with tasks and settings' do
         let(:params) do
           {
             periodic_snapshot_tasks: {
@@ -31,13 +31,13 @@ describe 'zettarepl' do
             },
             replication_tasks: {
               'offsite' => { 'ensure' => 'absent' },
+              'remote' => {
+                'config' => { 'transport' => { 'type' => 'ssh' } },
+                'host_key_lookup' => true,
+                'private_key_file' => '/root/.ssh/id_ed25519',
+              },
             },
             settings: { 'timezone' => 'UTC' },
-            transports: {
-              'backup' => { 'config' => { 'type' => 'local' } },
-              'lookup' => { 'config' => { 'type' => 'ssh' }, 'host_key_lookup' => true },
-              'remote' => { 'config' => { 'type' => 'ssh' }, 'private_key_file' => '/root/.ssh/id_ed25519' },
-            },
           }
         end
 
@@ -45,9 +45,7 @@ describe 'zettarepl' do
         it { is_expected.to contain_zettarepl_periodic_snapshot_task('hourly').with(ensure: 'present', config: { 'dataset' => 'tank/data' }) }
         it { is_expected.to contain_zettarepl_replication_task('offsite').with_ensure('absent') }
         it { is_expected.to contain_zettarepl_settings('zettarepl').with_config('timezone' => 'UTC') }
-        it { is_expected.to contain_zettarepl_transport('backup').with(ensure: 'present', config: { 'type' => 'local' }) }
-        it { is_expected.to contain_zettarepl_transport('lookup').with(config: { 'type' => 'ssh' }, host_key_lookup: true) }
-        it { is_expected.to contain_zettarepl_transport('remote').with(config: { 'type' => 'ssh' }, private_key_file: '/root/.ssh/id_ed25519') }
+        it { is_expected.to contain_zettarepl_replication_task('remote').with(host_key_lookup: true, private_key_file: '/root/.ssh/id_ed25519') }
       end
 
       context 'with purge enabled' do

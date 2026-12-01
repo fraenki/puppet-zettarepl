@@ -49,14 +49,14 @@ describe PuppetX::Zettarepl::ConfigFile do
 
   describe '.sections' do
     it 'returns the sections holding named entries' do
-      expect(described_class.sections).to eq(['periodic-snapshot-tasks', 'replication-tasks', 'transports'])
+      expect(described_class.sections).to eq(['periodic-snapshot-tasks', 'replication-tasks'])
     end
   end
 
   describe '.write' do
     it 'writes hash keys sorted recursively' do
-      described_class.write({ 'transports' => { 'second' => {}, 'first' => { 'zeta' => 1, 'list' => [2, 1] } }, 'timezone' => 'UTC' })
-      expect(File.read(path)).to eq("---\ntimezone: UTC\ntransports:\n  first:\n    list:\n    - 2\n    - 1\n    zeta: 1\n  second: {}\n")
+      described_class.write({ 'replication-tasks' => { 'second' => {}, 'first' => { 'zeta' => 1, 'list' => [2, 1] } }, 'timezone' => 'UTC' })
+      expect(File.read(path)).to eq("---\nreplication-tasks:\n  first:\n    list:\n    - 2\n    - 1\n    zeta: 1\n  second: {}\ntimezone: UTC\n")
     end
 
     it 'creates a new file with mode 0600' do
