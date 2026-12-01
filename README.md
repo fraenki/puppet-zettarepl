@@ -227,23 +227,7 @@ puppet resource zettarepl_replication_task
 
 The definition file is created with mode `0600` (parameters `config_owner`, `config_group` and `config_mode`), because SSH transports contain private keys.
 
-The `config` property of `zettarepl_replication_task` is treated as sensitive if its transport contains a private key (`private-key` or `private_key_file`), so its values are redacted from logs and reports.
-
-When using the types directly, any `config` can be marked as sensitive by wrapping it in `Sensitive()`:
-
-```puppet
-zettarepl_replication_task { 'data_offsite':
-  config => Sensitive({
-    'direction' => 'push',
-    'transport' => {
-      'type'        => 'ssh',
-      'private-key' => $private_key,
-      # ...
-    },
-    # ...
-  }),
-}
-```
+The `config` property of `zettarepl_replication_task` and `zettarepl_settings` is always treated as sensitive, so its values are redacted from logs and reports.
 
 Private keys should not be stored in plain text in Hiera. Read them from a file on the managed node (`private_key_file`, see [Replication tasks](#replication-tasks)) or encrypt them, e.g. with [hiera-eyaml](https://github.com/voxpupuli/hiera-eyaml).
 

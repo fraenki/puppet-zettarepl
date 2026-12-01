@@ -33,8 +33,11 @@ Puppet::Type.newtype(:zettarepl_settings) do
     desc <<-DOC
       A hash with all global settings, using the top-level keys of the
       zettarepl definition file (e.g. `timezone`,
-      `max-parallel-replication-tasks`, `use-removal-dates`).
+      `max-parallel-replication-tasks`, `use-removal-dates`). Always treated
+      as sensitive.
     DOC
+
+    sensitive true
 
     validate do |value|
       raise ArgumentError, 'config must be a Hash' unless value.is_a?(Hash)

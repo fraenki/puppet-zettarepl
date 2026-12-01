@@ -295,8 +295,8 @@ The following properties are available in the `zettarepl_replication_task` type.
 
 A hash with the complete task definition, using the keys of the
 zettarepl `replication-tasks` section (e.g. `direction`, `transport`,
-`source-dataset`, `target-dataset`, `retention-policy`). Treated as
-sensitive if the transport contains a private key.
+`source-dataset`, `target-dataset`, `retention-policy`). Always treated
+as sensitive.
 
 ##### `ensure`
 
@@ -376,7 +376,8 @@ The following properties are available in the `zettarepl_settings` type.
 
 A hash with all global settings, using the top-level keys of the
 zettarepl definition file (e.g. `timezone`,
-`max-parallel-replication-tasks`, `use-removal-dates`).
+`max-parallel-replication-tasks`, `use-removal-dates`). Always treated
+as sensitive.
 
 #### Parameters
 

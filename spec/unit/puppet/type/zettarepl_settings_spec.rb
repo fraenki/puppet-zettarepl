@@ -34,4 +34,8 @@ describe Puppet::Type.type(:zettarepl_settings) do
       described_class.new(name: 'zettarepl', config: { 'replication-tasks' => {} })
     }.to raise_error(Puppet::ResourceError, %r{must not contain the sections replication-tasks})
   end
+
+  it 'treats config as sensitive' do
+    expect(resource.property(:config).sensitive).to be true
+  end
 end

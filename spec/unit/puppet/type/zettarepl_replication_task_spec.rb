@@ -74,19 +74,9 @@ describe Puppet::Type.type(:zettarepl_replication_task) do
       expect(task.autorequire.map { |rel| rel.source.ref }).to eq(['File[/root/.ssh/id_ed25519]'])
     end
 
-    it 'treats config as sensitive with private_key_file' do
-      task = described_class.new(name: 'example', config: config, private_key_file: '/root/.ssh/id_ed25519')
-      expect(task.property(:config).sensitive).to be true
-    end
-
-    it 'treats config as sensitive with private-key in the transport' do
-      task = described_class.new(name: 'example', config: { 'transport' => transport.merge('private-key' => 'key') })
-      expect(task.property(:config).sensitive).to be true
-    end
-
-    it 'does not treat config as sensitive without a private key' do
+    it 'treats config as sensitive' do
       task = described_class.new(name: 'example', config: config)
-      expect(task.property(:config).sensitive).to be false
+      expect(task.property(:config).sensitive).to be true
     end
 
     it 'compares the config including the definition written by the provider' do

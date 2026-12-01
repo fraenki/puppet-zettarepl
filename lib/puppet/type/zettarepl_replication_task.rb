@@ -52,16 +52,11 @@ Puppet::Type.newtype(:zettarepl_replication_task) do
     desc <<-DOC
       A hash with the complete task definition, using the keys of the
       zettarepl `replication-tasks` section (e.g. `direction`, `transport`,
-      `source-dataset`, `target-dataset`, `retention-policy`). Treated as
-      sensitive if the transport contains a private key.
+      `source-dataset`, `target-dataset`, `retention-policy`). Always treated
+      as sensitive.
     DOC
 
-    # The definition contains a private key if the transport has one or it
-    # is read from `private_key_file`.
-    sensitive do
-      transport = resource[:config].is_a?(Hash) ? resource[:config]['transport'] : nil
-      !resource[:private_key_file].nil? || (transport.is_a?(Hash) && transport.key?('private-key'))
-    end
+    sensitive true
 
     validate do |value|
       raise ArgumentError, 'config must be a Hash' unless value.is_a?(Hash)
